@@ -3,8 +3,10 @@ import bodyParser from 'body-parser';
 import mongoose from 'mongoose';
 import cors from 'cors';
 import dotenv from 'dotenv';
+import jwt from 'jsonwebtoken';
 
-import userRoutes from './routes/userRoutes.js';
+
+import userRouter from './routes/userRoute.js';
 
 dotenv.config();
 
@@ -12,9 +14,31 @@ const app = express();
 app.use(cors());
 app.use(bodyParser.json());
 
-app.use('/api/users', userRoutes);
+app.use(
+    (req, res, next) => {
+        const tokenString = req.header("Authorization");
+        if(tokenString != null){
+            const token = tokenString.split("Bearer ", "");
 
-mongoose.connect("mongodb+srv://admin:123@cluster0.t43yryh.mongodb.net/").then(() => {
+            jwt.verify(token, process.env.JWT_KEY,
+                (err, decoded) => {
+                    if(decoded != null){
+                        req.user = decoded;
+                        next();
+                    }else{
+                            res.status(401).json({
+                                success: false,
+                                message: "Invalid token"
+                            })
+                        }
+                    }
+                )}else{
+                next()
+            }
+    })
+app.use('/api/users', userRouter);
+
+mongoose.connect(process.env.MONGO_URL).then(() => {
     console.log("Connected to MongoDB");
 }).catch(() => {
     console.log("Error connecting to MongoDB");

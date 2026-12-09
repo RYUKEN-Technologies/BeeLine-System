@@ -84,7 +84,7 @@ const siblingsSchema = new mongoose.Schema(
     },
     gender: {
       type: String,
-      enum: ["Male", "Female", "Other"],
+      enum: ["Male", "Female"],
     },
   },
   { _id: false }
@@ -148,6 +148,18 @@ const userSchema = new mongoose.Schema(
       type: String,
       trim: true,
     },
+
+    role: {
+        type: String,
+        required: true,
+         enum: ["User", "Admin", "Staff", "Shareholder"],
+        default: "User",
+      },
+
+    password: {
+        type: String,
+        select: false,
+      },
 
     // 03. PHONE NUMBERS & CONTACT INFORMATION
     phoneNumbers: {
