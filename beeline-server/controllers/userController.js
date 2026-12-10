@@ -7,10 +7,6 @@ import dotenv from "dotenv";
 
 dotenv.config();
 
-// REGISTER NEW INVESTOR
-
-
-
 // REGISTER NEW USER
 export async function createUser(req, res) {
   try {
@@ -194,8 +190,6 @@ export async function createUser(req, res) {
     });
   }
 }
-
-
 // LOGIN USER
 export async function loginUser(req, res) {
   try {
@@ -286,8 +280,6 @@ export async function loginUser(req, res) {
     });
   }
 }
-
-
 // GET ALL INVESTORS
 export function getAllInvestors(req, res) {
   User.find()
@@ -297,9 +289,48 @@ export function getAllInvestors(req, res) {
       }
     )
   }
-
 // GET SINGLE INVESTOR BY ID
+export async function getUserById(req, res) {
+    try {
+        const { nic } = req.params;
 
+        // Validate NIC
+        if (!nic) {
+            return res.status(400).json({
+                success: false,
+                message: "NIC number is required."
+            });
+        }
+
+        // Find user using NIC number
+        const user = await User.findOne({
+            "identification.idNumber": nic.trim()
+        }).select("-password");
+
+        // Check user exists
+        if (!user) {
+            return res.status(404).json({
+                success: false,
+                message: "User not found."
+            });
+        }
+
+        return res.status(200).json({
+            success: true,
+            message: "User retrieved successfully.",
+            user
+        });
+
+    } catch (error) {
+        console.error("Get user error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Failed to retrieve user.",
+            error: error.message
+        });
+    }
+}
 export function isAdmin(req, res) {
     if(req.user == null){
         return false
