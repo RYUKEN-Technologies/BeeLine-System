@@ -90,7 +90,7 @@ const siblingsSchema = new mongoose.Schema(
   { _id: false }
 );
 
-// MAIN INVESTOR USER SCHEMA
+// MAIN USER & SHAREHOLDER SCHEMA
 const userSchema = new mongoose.Schema(
   {
     // APPLICATION NUMBER
@@ -149,19 +149,31 @@ const userSchema = new mongoose.Schema(
       trim: true,
     },
 
+    // 03. USER ROLE
     role: {
-        type: String,
-        required: true,
-         enum: ["User", "Admin", "Staff", "Shareholder"],
-        default: "User",
-      },
+      type: String,
+      required: true,
+      enum: ["User", "Admin", "Staff", "Shareholder"],
+      default: "User",
+    },
 
+    // 04. SHAREHOLDER CAPITAL VALUE
+    capitalValue: {
+      type: Number,
+      required: function () {
+        return this.role === "Shareholder";
+      },
+      min: [0, "Capital value cannot be negative"],
+      default: undefined,
+    },
+
+    // 05. PASSWORD
     password: {
-        type: String,
-        select: false,
-      },
+      type: String,
+      select: false,
+    },
 
-    // 03. PHONE NUMBERS & CONTACT INFORMATION
+    // 06. PHONE NUMBERS & CONTACT INFORMATION
     phoneNumbers: {
       personal: {
         type: String,
@@ -185,7 +197,7 @@ const userSchema = new mongoose.Schema(
       },
     },
 
-    // 04. IDENTIFICATION DETAILS
+    // 07. IDENTIFICATION DETAILS
     identification: {
       idNumber: {
         type: String,
@@ -197,34 +209,32 @@ const userSchema = new mongoose.Schema(
       },
     },
 
-    // 05. BANK DETAILS
-    // The application form provides 3 rows.
-    // Array supports multiple bank accounts.
+    // 08. BANK DETAILS
     bankDetails: {
       type: [bankDetailsSchema],
       default: [],
     },
 
-    // 06. MARITAL STATUS
+    // 09. MARITAL STATUS
     maritalStatus: {
       type: String,
       enum: ["Married", "Single"],
       required: true,
     },
 
-    // 07. SPOUSE DETAILS
+    // 10. SPOUSE DETAILS
     spouseDetails: {
       type: spouseDetailsSchema,
       default: undefined,
     },
 
-    // 08. CHILDREN DETAILS
+    // 11. CHILDREN DETAILS
     children: {
       type: [childrenSchema],
       default: [],
     },
 
-    // 09. PARENTS DETAILS
+    // 12. PARENTS DETAILS
     parentsDetails: {
       fatherName: {
         type: String,
@@ -237,26 +247,32 @@ const userSchema = new mongoose.Schema(
       },
     },
 
-    // 10. UNMARRIED SIBLINGS DETAILS
+    // 13. UNMARRIED SIBLINGS DETAILS
     unmarriedSiblings: {
       type: [siblingsSchema],
       default: [],
     },
 
-    // 11. DECLARATION
+    // 14. DECLARATION
     declarationAccepted: {
       type: Boolean,
       default: false,
     },
 
-    // 13. APPLICATION STATUS
+    // 15. SOFT DELETE
+    isDeleted: {
+      type: Boolean,
+      default: false,
+    },
+
+    // 16. APPLICATION STATUS
     applicationStatus: {
       type: String,
       enum: ["Pending", "Approved", "Rejected"],
       default: "Pending",
     },
 
-    // 14. APPLICATION SUBMISSION DATE
+    // 17. APPLICATION SUBMISSION DATE
     submittedDate: {
       type: Date,
       default: Date.now,

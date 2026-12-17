@@ -18,7 +18,7 @@ app.use(
     (req, res, next) => {
         const tokenString = req.header("Authorization");
         if(tokenString != null){
-            const token = tokenString.split("Bearer ", "");
+            const token = tokenString.replace("Bearer ", "");
 
             jwt.verify(token, process.env.JWT_KEY,
                 (err, decoded) => {
@@ -38,7 +38,8 @@ app.use(
     })
 app.use('/api/users', userRouter);
 
-mongoose.connect(process.env.MONGO_URL).then(() => {
+mongoose.connect(process.env.MONGO_URL)
+.then(() => {
     console.log("Connected to MongoDB");
 }).catch(() => {
     console.log("Error connecting to MongoDB");
@@ -46,4 +47,3 @@ mongoose.connect(process.env.MONGO_URL).then(() => {
 app.listen(3000, () => {
     console.log('Server is running on port 3000');
 }); 
-//
