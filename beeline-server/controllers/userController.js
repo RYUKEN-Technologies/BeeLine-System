@@ -32,6 +32,7 @@ export async function createUser(req, res) {
       divisionalSecretariat,
       role,
       password,
+      email,
       phoneNumbers,
       identification,
       bankDetails,
@@ -51,7 +52,8 @@ export async function createUser(req, res) {
       !dateOfBirth ||
       !maritalStatus ||
       !password ||
-      !phoneNumbers?.email
+      !phoneNumbers ||
+      !email
     ) {
       return res.status(400).json({
         success: false,
@@ -67,33 +69,49 @@ export async function createUser(req, res) {
       });
     }
 
-    // 4. CHECK ROLE AUTHORIZATION
-    const allowedRoles = ["User", "Admin", "Staff", "Shareholder"];
+// 4. CHECK ROLE AUTHORIZATION
+const allowedRoles = ["user", "admin", "staff", "shareholder"];
 
-    const isAdminUser = req.user?.role === "Admin";
+const requesterRole = req.user?.role;
+const isAdminUser = requesterRole === "admin";
+const isStaffUser = requesterRole === "staff";
 
-    // Public registration can only create User accounts.
-    // Only an authenticated Admin can assign other roles.
-    if (role && !allowedRoles.includes(role)) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid user role",
-      });
-    }
+// Check whether the requested role is valid
+if (role && !allowedRoles.includes(role)) {
+  return res.status(400).json({
+    success: false,
+    message: "Invalid user role",
+  });
+}
 
-    if (role && role !== "User" && !isAdminUser) {
-      return res.status(403).json({
-        success: false,
-        message: "You are not authorized to create this account type",
-      });
-    }
+// Only Admin and Staff can create accounts with assigned roles.
+// Public users can only register as User.
+if (role && role !== "user" && !isAdminUser) {
+  return res.status(403).json({
+    success: false,
+    message: "You are not authorized to create this account type",
+  });
+}
 
-    const assignedRole = isAdminUser ? (role || "User") : "User";
+// Staff can only create User accounts.
+// Admin can create User, Admin, Staff, and Shareholder accounts.
+if (isStaffUser && role && role !== "user") {
+  return res.status(403).json({
+    success: false,
+    message: "Staff members can only create User accounts",
+  });
+}
 
+// Assign the role
+const assignedRole = (isAdminUser || isStaffUser)
+  ? (role || "user")
+  : "user";
+
+  const normalizedEmail = email.trim().toLowerCase();
     // 5. CHECK EMAIL ALREADY EXISTS
-    const existingUser = await User.findOne({
-      "phoneNumbers.email": phoneNumbers.email.trim().toLowerCase(),
-    });
+   const existingUser = await User.findOne({
+  email: normalizedEmail
+});
 
     if (existingUser) {
       return res.status(409).json({
@@ -119,12 +137,13 @@ export async function createUser(req, res) {
 
       role: assignedRole,
       password: hashedPassword,
+      email: normalizedEmail,
+
 
       phoneNumbers: {
         personal: phoneNumbers?.personal,
         duties: phoneNumbers?.duties,
-        whatsapp: phoneNumbers?.whatsapp,
-        email: phoneNumbers?.email,
+        whatsapp: phoneNumbers?.whatsapp
       },
 
       identification: {
@@ -149,8 +168,7 @@ export async function createUser(req, res) {
 
       declarationAccepted: declarationAccepted === true,
 
-      // Application status and submitted date
-      // are assigned by the schema defaults.
+
     });
 
     // 8. SAVE USER TO DATABASE
@@ -161,13 +179,9 @@ export async function createUser(req, res) {
       success: true,
       message: "User registered successfully",
       user: {
-        id: user._id,
         fullName: user.fullName,
-        nameWithInitials: user.nameWithInitials,
         email: user.phoneNumbers.email,
-        role: user.role,
-        applicationStatus: user.applicationStatus,
-        submittedDate: user.submittedDate,
+        role: user.role, 
       },
     });
 
@@ -195,14 +209,24 @@ export async function createUser(req, res) {
 
     return res.status(500).json({
       success: false,
-      message: "Error creating user",
+      message: "Error creating user account",
     });
   }
 }
 // Register Shareholder
 export async function createShareholder(req, res) {
   try {
+    // 1. Check logged-in user
+    if (!req.user) {
+      return res.status(401).json({
+        success: false,
+        message: "Please login first."
+      });
+    }
+
+    // 2. Get data from request body
     const {
+      applicationNumber,
       fullName,
       nameWithInitials,
       permanentAddress,
@@ -212,7 +236,7 @@ export async function createShareholder(req, res) {
       occupation,
       gsDivision,
       divisionalSecretariat,
-      password,
+      email,
       phoneNumbers,
       identification,
       bankDetails,
@@ -222,10 +246,41 @@ export async function createShareholder(req, res) {
       parentsDetails,
       unmarriedSiblings,
       declarationAccepted,
-      capitalValue, // Additional shareholder field
+      capitalValue,
+      password,
+      role
     } = req.body;
 
-    // 2. CHECK REQUIRED FIELDS
+    // 3. Validate selected account type
+    if (!["admin", "shareholder"].includes(role)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid account type. Select Admin or Shareholder."
+      });
+    }
+
+    // 4. Check permissions based on selected account type
+
+    // Only Admin can create Admin accounts
+    if (role === "admin" && req.user.role !== "admin") {
+      return res.status(403).json({
+        success: false,
+        message: "Only Admin users can create Admin accounts."
+      });
+    }
+
+    // Admin and Staff can create Shareholder accounts
+    if (
+      role === "shareholder" &&
+      !["admin", "staff"].includes(req.user.role)
+    ) {
+      return res.status(403).json({
+        success: false,
+        message: "Only Admin and Staff users can create Shareholder accounts."
+      });
+    }
+
+    // 5. Validate required fields
     if (
       !fullName ||
       !nameWithInitials ||
@@ -233,55 +288,63 @@ export async function createShareholder(req, res) {
       !dateOfBirth ||
       !maritalStatus ||
       !password ||
-      !phoneNumbers?.email ||
-      capitalValue === undefined ||
-      capitalValue === null ||
-      capitalValue === ""
+      !phoneNumbers ||
+      !email
     ) {
       return res.status(400).json({
         success: false,
-        message: "Please provide all required fields",
+        message: "Please provide all required fields."
       });
     }
 
-    // 3. CHECK PASSWORD
+    // 6. Validate password
     if (typeof password !== "string" || password.length < 8) {
       return res.status(400).json({
         success: false,
-        message: "Password must contain at least 8 characters",
+        message: "Password must contain at least 8 characters."
       });
     }
 
-    // 4. VALIDATE CAPITAL VALUE
-    const parsedCapitalValue = Number(capitalValue);
+    // 7. Validate capital value only for Shareholder
+    let parsedCapitalValue;
 
-    if (
-      !Number.isFinite(parsedCapitalValue) ||
-      parsedCapitalValue <= 0
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: "Capital value must be a valid positive number",
-      });
+    if (role === "shareholder") {
+      parsedCapitalValue = Number(capitalValue);
+
+      if (
+        capitalValue === undefined ||
+        capitalValue === null ||
+        capitalValue === "" ||
+        !Number.isFinite(parsedCapitalValue) ||
+        parsedCapitalValue <= 0
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Please provide a valid capital value greater than zero."
+        });
+      }
     }
 
-    // 5. CHECK EMAIL ALREADY EXISTS
-    const existingUser = await User.findOne({
-      "phoneNumbers.email": phoneNumbers.email.trim().toLowerCase(),
+    // 8. Normalize email
+      const normalizedEmail = email.trim().toLowerCase();
+    // 9. Check duplicate email
+        const existingUser = await User.findOne({
+      email: normalizedEmail
     });
 
     if (existingUser) {
       return res.status(409).json({
         success: false,
-        message: "An account with this email already exists",
+        message: "This email address is already registered."
       });
     }
 
-    // 6. HASH PASSWORD
-    const hashedPassword = bcrypt.hashSync(req.body.password, 12);
+    // 10. Hash password
+    const hashedPassword = bcrypt.hashSync(password, 12);
 
-    // 7. CREATE SHAREHOLDER
-    const shareholder = new User({
+    // 11. Create account
+    const newAccount = new User({
+      applicationNumber,
       fullName,
       nameWithInitials,
       permanentAddress,
@@ -292,119 +355,102 @@ export async function createShareholder(req, res) {
       gsDivision,
       divisionalSecretariat,
 
-      // Automatically assign Shareholder role
-      role: "Shareholder",
+      role: role,
+
+      ...(role === "shareholder" && {
+        capitalValue: parsedCapitalValue
+      }),
 
       password: hashedPassword,
+      email: normalizedEmail,
 
-      phoneNumbers: {
+
+        phoneNumbers: {
         personal: phoneNumbers?.personal,
         duties: phoneNumbers?.duties,
-        whatsapp: phoneNumbers?.whatsapp,
-        email: phoneNumbers?.email.trim().toLowerCase(),
+        whatsapp: phoneNumbers?.whatsapp
       },
 
-      identification: {
-        idNumber: identification?.idNumber,
-        issuedDate: identification?.issuedDate,
-      },
-
-      bankDetails: bankDetails || [],
+      identification,
+      bankDetails,
 
       maritalStatus,
 
       spouseDetails:
         maritalStatus === "Married" ? spouseDetails : undefined,
 
-      children: children || [],
+      children,
+      parentsDetails,
+      unmarriedSiblings,
 
-      parentsDetails: {
-        fatherName: parentsDetails?.fatherName,
-        motherName: parentsDetails?.motherName,
-      },
-
-      unmarriedSiblings: unmarriedSiblings || [],
-
-      declarationAccepted: declarationAccepted === true,
-
-      // Additional Shareholder Field
-      capitalValue: parsedCapitalValue,
-
-      // Application status and submitted date
-      // are assigned by schema defaults.
+      declarationAccepted: declarationAccepted || false
     });
 
-    // 8. SAVE TO DATABASE
-    shareholder.save().then(
-        ()=>{
-            res.json({message: "Shareholder created successfully"})
-        }
-    ).catch(
-        (err)=>{
-            res.json({message: "Error creating Shareholder", error: err})
-        }
-    )
-    // 10. HANDLE DUPLICATE KEY ERROR
+    // 12. Save account
+    await newAccount.save();
+
+    // 13. Success response
+    return res.status(201).json({
+      success: true,
+      message: `${role.charAt(0).toUpperCase() + role.slice(1)} account created successfully!`,
+      account: {
+        id: newAccount._id,
+        fullName: newAccount.fullName,
+        email: newAccount.email,
+        role: newAccount.role,
+        ...(role === "shareholder" && {
+          capitalValue: newAccount.capitalValue
+        })
+      }
+    });
+
+  } catch (error) {
+    console.error("Account Creation Error:", error);
+
     if (error.code === 11000) {
       return res.status(409).json({
         success: false,
-        message: "This application number or account already exists",
+        message: "Application number or email already exists."
       });
     }
 
-    // 11. HANDLE VALIDATION ERRORS
     if (error.name === "ValidationError") {
       return res.status(400).json({
         success: false,
-        message: "Shareholder validation failed",
+        message: "Validation error.",
         errors: Object.values(error.errors).map(
-          (err) => err.message
-        ),
+          item => item.message
+        )
       });
     }
 
     return res.status(500).json({
       success: false,
-      message: "Error registering shareholder",
+      message: "Server error while creating account.",
+      error: error.message
     });
-  } catch (error) {
-    console.error("Shareholder Registration Error:", error);
   }
 }
 
 // LOGIN USER
 export async function loginUser(req, res) {
   try {
-    // 1. GET EMAIL AND PASSWORD
-    const { email, password } = req.body;
+    const email = typeof req.body.email === "string"
+      ? req.body.email.trim().toLowerCase()
+      : "";
+    const { password } = req.body;
 
-    // 2. VALIDATE INPUTS
-    if (!email || !password) {
+    if (!email || typeof password !== "string" || !password) {
       return res.status(400).json({
         success: false,
         message: "Email and password are required",
       });
     }
 
-    // 3. FIND USER BY EMAIL
-    // Explicitly retrieve password because select:false is configured.
-    const user = await User.findOne({
-      "phoneNumbers.email": email.trim().toLowerCase(),
-    }).select("+password");
-
-    // 4. CHECK USER EXISTS
-    if (!user) {
-      return res.status(401).json({
-        success: false,
-        message: "Invalid email or password",
-      });
-    }
-
-    // 5. CHECK PASSWORD
-    const isPasswordCorrect = await bcrypt.compare(
-      password,
-      user.password
-    );
+    const user = await User.findOne({ email }).select("+password");
+    const isPasswordCorrect = user
+      ? await bcrypt.compare(password, user.password)
+      : false;
 
     if (!isPasswordCorrect) {
       return res.status(401).json({
@@ -413,20 +459,10 @@ export async function loginUser(req, res) {
       });
     }
 
-    // 6. CHECK APPLICATION STATUS
-    if (user.applicationStatus !== "Approved") {
-      return res.status(403).json({
-        success: false,
-        message: "Your application has not been approved yet",
-        applicationStatus: user.applicationStatus,
-      });
-    }
-
-    // 7. GENERATE JWT TOKEN
     const token = jwt.sign(
       {
         id: user._id.toString(),
-        email: user.phoneNumbers.email,
+        email: user.email,
         role: user.role,
       },
       process.env.JWT_KEY,
@@ -435,24 +471,18 @@ export async function loginUser(req, res) {
       }
     );
 
-    // 8. SEND SUCCESS RESPONSE
     return res.status(200).json({
       success: true,
       message: "Login successful",
-
       token,
-
       user: {
         id: user._id,
         fullName: user.fullName,
         nameWithInitials: user.nameWithInitials,
-        email: user.phoneNumbers.email,
+        email: user.email,
         role: user.role,
-        applicationNumber: user.applicationNumber,
-        applicationStatus: user.applicationStatus,
       },
     });
-
   } catch (error) {
     console.error("Login Error:", error);
 
@@ -512,124 +542,6 @@ export async function getUserById(req, res) {
             error: error.message
         });
     }
-}
-
-export async function approveUser(req, res) {
-  if (!isAdmin(req, res)) {
-    return res.status(403).json({
-      success: false,
-      message: "You are not authorized to approve users",
-    });
-    return;
-  }
-  try {
-    await User.updateOne(
-      { _id: req.params.id },
-      { $set: { applicationStatus: "Approved" } }
-    );
-    res.status(200).json({
-      success: true,
-      message: "User approved successfully",
-    });
-  } catch (error) {
-    res.status(500).json({
-      success: false,
-      message: "Error approving user",
-      error: error.message,
-    });
-  }
-    
-}
-
-export async function rejectUser(req, res) {
-  if (!isAdmin(req, res)) {
-    return res.status(403).json({
-      success: false,
-      message: "You are not authorized to reject users",
-    });
-    return;
-  }
-  try {
-    await User.updateOne(
-      { _id: req.params.id },
-      { $set: { applicationStatus: "Rejected" } }
-    );
-    res.status(200).json({
-      success: true,
-      message: "User rejected successfully",
-    });
-  } catch (error) {
-    res.status(500).json({
-      success: false,
-      message: "Error rejecting user",
-      error: error.message,
-    });
-  }
-}
-
-export async function getPendingUsers(req, res) {
-  if (!isAdmin(req, res)) {
-    return res.status(403).json({
-      success: false,
-      message: "You are not authorized to view pending users",
-    });
-    return;
-  }
-  try {
-    const pendingUsers = await User.find({ applicationStatus: "Pending" });
-
-    res.json(pendingUsers);
-  } catch (error) {
-    res.status(500).json({
-      message: "Error fetching pending users",
-      error: error.message,
-    });
-  }
-}
-
-export async function getApprovedUsers(req, res) {
-  if (!isAdmin(req, res)) {
-    return res.status(403).json({
-      success: false,
-      message: "You are not authorized to view approved users",
-    });
-    return;
-  }
-  try {
-    const approvedUsers = await User.find({ applicationStatus: "Approved" });
-
-    res.json(approvedUsers);
-  } catch (error) {
-    res.status(500).json({
-      message: "Error fetching approved users",
-      error: error.message,
-    });
-  }
-}
-
-export async function getRejectedUsers(req, res) {
-  if (!isAdmin(req, res)) {
-    return res.status(403).json({
-      success: false,
-      message: "You are not authorized to view rejected users",
-    });
-    return;
-  }
-  try {
-    const rejectedUsers = await User.find({ applicationStatus: "Rejected" });
-
-    res.status(200).json({
-      success: true,
-      message: "Rejected users fetched successfully",
-      rejectedUsers,
-      
-    })
-  } catch (error) {
-    res.status(500).json({
-      message: "Error fetching rejected users",
-      error: error.message,
-    });
-  }
 }
 
 export async function getAllShareholders(req, res) {

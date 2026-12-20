@@ -93,13 +93,13 @@ const siblingsSchema = new mongoose.Schema(
 // MAIN USER & SHAREHOLDER SCHEMA
 const userSchema = new mongoose.Schema(
   {
-    // APPLICATION NUMBER
+    // 01. APPLICATION NUMBER
     applicationNumber: {
       type: String,
       trim: true,
     },
 
-    // 01. PERSONAL INFORMATION
+    // 02. PERSONAL INFORMATION
     fullName: {
       type: String,
       required: true,
@@ -133,7 +133,7 @@ const userSchema = new mongoose.Schema(
       required: true,
     },
 
-    // 02. OCCUPATION & RESIDENTIAL INFORMATION
+    // 03. OCCUPATION & RESIDENTIAL INFORMATION
     occupation: {
       type: String,
       trim: true,
@@ -149,31 +149,40 @@ const userSchema = new mongoose.Schema(
       trim: true,
     },
 
-    // 03. USER ROLE
+    // 04. USER ROLE
     role: {
       type: String,
       required: true,
-      enum: ["User", "Admin", "Staff", "Shareholder"],
-      default: "User",
+      enum: ["user", "admin", "staff", "shareholder"],
+      default: "user",
     },
 
-    // 04. SHAREHOLDER CAPITAL VALUE
+    // 05. SHAREHOLDER CAPITAL VALUE
     capitalValue: {
       type: Number,
       required: function () {
-        return this.role === "Shareholder";
+        return this.role === "shareholder";
       },
       min: [0, "Capital value cannot be negative"],
       default: undefined,
     },
 
-    // 05. PASSWORD
+    // 06. PASSWORD
     password: {
       type: String,
+      required: true,
       select: false,
     },
 
-    // 06. PHONE NUMBERS & CONTACT INFORMATION
+    // 07. EMAIL ADDRESS (SEPARATE FIELD)
+    email: {
+      type: String,
+      required: true,
+      trim: true,
+      lowercase: true,
+    },
+
+    // 08. PHONE NUMBERS
     phoneNumbers: {
       personal: {
         type: String,
@@ -189,15 +198,9 @@ const userSchema = new mongoose.Schema(
         type: String,
         trim: true,
       },
-
-      email: {
-        type: String,
-        trim: true,
-        lowercase: true,
-      },
     },
 
-    // 07. IDENTIFICATION DETAILS
+    // 09. IDENTIFICATION DETAILS
     identification: {
       idNumber: {
         type: String,
@@ -209,32 +212,32 @@ const userSchema = new mongoose.Schema(
       },
     },
 
-    // 08. BANK DETAILS
+    // 10. BANK DETAILS
     bankDetails: {
       type: [bankDetailsSchema],
       default: [],
     },
 
-    // 09. MARITAL STATUS
+    // 11. MARITAL STATUS
     maritalStatus: {
       type: String,
       enum: ["Married", "Single"],
       required: true,
     },
 
-    // 10. SPOUSE DETAILS
+    // 12. SPOUSE DETAILS
     spouseDetails: {
       type: spouseDetailsSchema,
       default: undefined,
     },
 
-    // 11. CHILDREN DETAILS
+    // 13. CHILDREN DETAILS
     children: {
       type: [childrenSchema],
       default: [],
     },
 
-    // 12. PARENTS DETAILS
+    // 14. PARENTS DETAILS
     parentsDetails: {
       fatherName: {
         type: String,
@@ -247,32 +250,25 @@ const userSchema = new mongoose.Schema(
       },
     },
 
-    // 13. UNMARRIED SIBLINGS DETAILS
+    // 15. UNMARRIED SIBLINGS DETAILS
     unmarriedSiblings: {
       type: [siblingsSchema],
       default: [],
     },
 
-    // 14. DECLARATION
+    // 16. DECLARATION
     declarationAccepted: {
       type: Boolean,
       default: false,
     },
 
-    // 15. SOFT DELETE
+    // 17. SOFT DELETE
     isDeleted: {
       type: Boolean,
       default: false,
     },
 
-    // 16. APPLICATION STATUS
-    applicationStatus: {
-      type: String,
-      enum: ["Pending", "Approved", "Rejected"],
-      default: "Pending",
-    },
-
-    // 17. APPLICATION SUBMISSION DATE
+    // 18. APPLICATION SUBMISSION DATE
     submittedDate: {
       type: Date,
       default: Date.now,
@@ -313,6 +309,17 @@ userSchema.index(
     unique: true,
     partialFilterExpression: {
       applicationNumber: { $type: "string" },
+    },
+  }
+);
+
+// EMAIL UNIQUE INDEX
+userSchema.index(
+  { email: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      email: { $type: "string" },
     },
   }
 );
