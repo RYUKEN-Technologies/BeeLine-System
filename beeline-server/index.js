@@ -8,6 +8,7 @@ import jwt from 'jsonwebtoken';
 
 import userRouter from './routes/userRoute.js';
 import expenseRouter from './routes/expenseRoute.js';
+import customerRouter from './routes/customerRoute.js';
 
 dotenv.config();
 
@@ -43,6 +44,7 @@ app.use(
     })
 app.use('/api/users', userRouter);
 app.use('/api/expenses', expenseRouter);
+app.use('/api/customers', customerRouter);
 
 mongoose.connect(process.env.MONGO_URL)
 .then(() => {

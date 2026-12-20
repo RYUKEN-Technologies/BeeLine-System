@@ -1,6 +1,8 @@
 // Change allowed roles in one place if client updates rules (e.g. ["Admin", "Staff"])
 export const EXPENSE_CREATE_ROLES = ["Admin"];
 export const EXPENSE_VIEW_ROLES = ["Admin"];
+export const CUSTOMER_CREATE_ROLES = ["admin", "staff", "Admin", "Staff"];
+export const CUSTOMER_VIEW_ROLES = ["admin", "staff", "Admin", "Staff"];
 
 export function requireAuth(req, res, next) {
   if (!req.user || !req.user.id) {
