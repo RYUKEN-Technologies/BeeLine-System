@@ -134,7 +134,7 @@ const userSchema = new mongoose.Schema(
     },
 
     // 03. OCCUPATION & RESIDENTIAL INFORMATION
-    occupation: {
+    occupation: { 
       type: String,
       trim: true,
     },

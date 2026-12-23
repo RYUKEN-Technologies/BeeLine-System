@@ -21,6 +21,7 @@ export async function createUser(req, res) {
   try {
     // 1. GET DATA FROM FRONTEND
     const {
+      applicationNumber,
       fullName,
       nameWithInitials,
       permanentAddress,
@@ -46,6 +47,7 @@ export async function createUser(req, res) {
 
     // 2. CHECK REQUIRED FIELDS
     if (
+      !applicationNumber ||
       !fullName ||
       !nameWithInitials ||
       !permanentAddress ||
@@ -125,6 +127,7 @@ const assignedRole = (isAdminUser || isStaffUser)
 
     // 7. CREATE NEW USER
     const user = new User({
+      applicationNumber,
       fullName,
       nameWithInitials,
       permanentAddress,
@@ -394,7 +397,7 @@ export async function createShareholder(req, res) {
       success: true,
       message: `${role.charAt(0).toUpperCase() + role.slice(1)} account created successfully!`,
       account: {
-        id: newAccount._id,
+        idNumber: newAccount.identification.idNumber,
         fullName: newAccount.fullName,
         email: newAccount.email,
         role: newAccount.role,
@@ -476,7 +479,7 @@ export async function loginUser(req, res) {
       message: "Login successful",
       token,
       user: {
-        id: user._id,
+        idNumber: user.identification.idNumber,
         fullName: user.fullName,
         nameWithInitials: user.nameWithInitials,
         email: user.email,
@@ -493,14 +496,29 @@ export async function loginUser(req, res) {
   }
 }
 // GET ALL INVESTORS
-export function getAllInvestors(req, res) {
-  User.find()
-    .then(
-      data => {
-        res.json(data)
-      }
-    )
+
+export async function getAllInvestors(req, res) {
+  try {
+    const data = await User.find({
+      isDeleted: { $ne: true },
+      //role: "user"
+    });
+
+    return res.status(200).json({
+      success: true,
+      count: data.length,
+      users: data
+    });
+
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: "Error fetching users",
+      error: error.message
+    });
   }
+}
+
 // GET SINGLE INVESTOR BY ID
 export async function getUserById(req, res) {
     try {
@@ -516,7 +534,8 @@ export async function getUserById(req, res) {
 
         // Find user using NIC number
         const user = await User.findOne({
-            "identification.idNumber": nic.trim()
+            "identification.idNumber": nic.trim(),
+            isDeleted: { $ne: true },
         }).select("-password");
 
         // Check user exists
@@ -553,7 +572,10 @@ export async function getAllShareholders(req, res) {
     return;
   }
   try {
-    const shareholders = await User.find({ role: "shareholder" });
+    const shareholders = await User.find({
+      role: "shareholder",
+      isDeleted: { $ne: true },
+    });
     const count = shareholders.length;
 
     res.status(200).json({
@@ -642,41 +664,61 @@ export async function updateShareholder(req, res) {
         }
       }
 
+
 export async function deleteUser(req, res) {
+  try {
+    // 1. Check admin authorization
     if (!isAdmin(req, res)) {
-        return res.status(403).json({
-            success: false,
-            message: "You are not authorized to delete shareholder details",
-        });
-        return;
-    }
-    try {
-
-      const user = await User.findByIdAndDelete({id: req.params.id});
-
-      if(!user) {
-        return res.status(404).json({
-            success: false,
-            message: "User not found"});
-      }
-
-      const newDeletedStatus = !user.isDeleted;
-
-      await User.updateOne({ _id: req.params.id },{ isDeleted: newDeletedStatus });
-
-      res.json({
-        success: true,
-        message: newDeletedStatus ? "User soft deleted successfully" : "User restored successfully",
-        isDeleted: newDeletedStatus
-      });
-      
-    } catch (error) {
-      res.status(500).json({
-        message: "Error deleting User",
-        error: error.message,
+      return res.status(403).json({
+        success: false,
+        message: "You are not authorized to delete users",
       });
     }
+
+    // 2. Find user using NIC number
+    const idNumber = req.params.idNumber?.trim();
+    if (!idNumber) {
+      return res.status(400).json({
+        success: false,
+        message: "NIC number is required",
+      });
+    }
+
+    const user = await User.findOne({
+      "identification.idNumber": idNumber,
+    });
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found",
+      });
+    }
+
+    // 3. Toggle soft-delete status
+    user.isDeleted = !user.isDeleted;
+
+    // 4. Save updated user
+    await user.save();
+
+    // 5. Send response
+    return res.status(200).json({
+      success: true,
+      message: user.isDeleted
+        ? "User soft deleted successfully"
+        : "User restored successfully",
+      isDeleted: user.isDeleted,
+    });
+
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: "Error updating user status",
+      error: error.message,
+    });
   }
+}
+
 
 
 
