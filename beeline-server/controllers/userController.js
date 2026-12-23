@@ -553,12 +553,15 @@ export async function getAllShareholders(req, res) {
     return;
   }
   try {
-    const shareholders = await User.find({ role: "Shareholder" });
+    const shareholders = await User.find({ role: "shareholder" });
+    const count = shareholders.length;
 
     res.status(200).json({
       success: true,
       message: "Shareholders fetched successfully",
+      count,
       shareholders,
+     
     });
   } catch (error) {
     res.status(500).json({
@@ -639,7 +642,7 @@ export async function updateShareholder(req, res) {
         }
       }
 
-export async function deleteShareholder(req, res) {
+export async function deleteUser(req, res) {
     if (!isAdmin(req, res)) {
         return res.status(403).json({
             success: false,
@@ -648,19 +651,28 @@ export async function deleteShareholder(req, res) {
         return;
     }
     try {
-      const result = await User.deleteOne({ _id: req.params.id, role: "Shareholder" });
-      if(result.deletedCount === 0){
+
+      const user = await User.findByIdAndDelete({id: req.params.id});
+
+      if(!user) {
         return res.status(404).json({
             success: false,
-            message: "Shareholder not found"})
-            return
+            message: "User not found"});
       }
+
+      const newDeletedStatus = !user.isDeleted;
+
+      await User.updateOne({ _id: req.params.id },{ isDeleted: newDeletedStatus });
+
       res.json({
-        message: "Shareholder deleted successfully",
-      })
+        success: true,
+        message: newDeletedStatus ? "User soft deleted successfully" : "User restored successfully",
+        isDeleted: newDeletedStatus
+      });
+      
     } catch (error) {
       res.status(500).json({
-        message: "Error deleting shareholder",
+        message: "Error deleting User",
         error: error.message,
       });
     }

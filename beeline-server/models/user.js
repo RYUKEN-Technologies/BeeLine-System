@@ -265,6 +265,7 @@ const userSchema = new mongoose.Schema(
     // 17. SOFT DELETE
     isDeleted: {
       type: Boolean,
+      required: true,
       default: false,
     },
 
