@@ -604,11 +604,11 @@ export async function getShareholderById(req, res) {
     }
 
     try {
-        const { id } = req.params;
+        const { idNumber } = req.params;
 
         const shareholder = await User.findOne({
-            _id: id,
-            role: "Shareholder"
+            "identification.idNumber": idNumber,
+            role: "shareholder"
         }).select("-password");
 
         if (!shareholder) {
@@ -710,8 +710,8 @@ export async function updateShareholder(req, res) {
         $set: updateData
       },
       {
-        new: true,
-        runValidators: true
+         returnDocument: "after",
+         runValidators: true
       }
     );
 
