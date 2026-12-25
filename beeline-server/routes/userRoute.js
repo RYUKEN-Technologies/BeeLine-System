@@ -1,7 +1,7 @@
 
 import express from "express";
 
-import {createUser,getAllInvestors,loginUser,getUserById,createShareholder,getAllShareholders,deleteUser} from "../controllers/userController.js";
+import {createUser,getAllInvestors,loginUser,getUserById,createShareholder,getAllShareholders,deleteUser,updateShareholder} from "../controllers/userController.js";
 
 const userRouter = express.Router();
 
@@ -12,6 +12,7 @@ userRouter.post("/login", loginUser);
 userRouter.get("/nic/:nic", getUserById);
 userRouter.get("/shareholders", getAllShareholders);
 userRouter.delete("/delete/:idNumber", deleteUser);
+userRouter.put("/update/shareholder/:idNumber", updateShareholder);
 
 
 export default userRouter;

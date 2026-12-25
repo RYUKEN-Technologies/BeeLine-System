@@ -633,36 +633,112 @@ export async function getShareholderById(req, res) {
     }
 }
 
+
+
 export async function updateShareholder(req, res) {
-    if (!isAdmin(req, res)) {
-        return res.status(403).json({
-            success: false,
-            message: "You are not authorized to update shareholder details",
-        });
-        return;
+
+  if (!isAdmin(req, res)) {
+    return res.status(403).json({
+      success: false,
+      message: "You are not authorized to update shareholder details"
+    });
+  }
+
+  try {
+    const { idNumber } = req.params;
+
+    const {
+      fullName,
+      nameWithInitials,
+      permanentAddress,
+      religion,
+      nationality,
+      dateOfBirth,
+      occupation,
+      gsDivision,
+      divisionalSecretariat,
+      email,
+      phoneNumbers,
+      identification,
+      bankDetails,
+      maritalStatus,
+      spouseDetails,
+      children,
+      parentsDetails,
+      unmarriedSiblings,
+      declarationAccepted,
+      capitalValue
+    } = req.body;
+
+    const updateData = {
+      fullName,
+      nameWithInitials,
+      permanentAddress,
+      religion,
+      nationality,
+      dateOfBirth,
+      occupation,
+      gsDivision,
+      divisionalSecretariat,
+      email: email?.trim().toLowerCase(),
+      phoneNumbers,
+      identification,
+      bankDetails,
+      maritalStatus,
+      spouseDetails,
+      children,
+      parentsDetails,
+      unmarriedSiblings,
+      declarationAccepted,
+      capitalValue
+    };
+
+    // Remove undefined fields so existing values remain unchanged
+    Object.keys(updateData).forEach(key => {
+      if (updateData[key] === undefined) {
+        delete updateData[key];
+      }
+    });
+
+    const shareholder = await User.findOneAndUpdate(
+      {
+        "identification.idNumber": idNumber,
+        role: "shareholder",
+        isDeleted: false
+      },
+      {
+        $set: updateData
+      },
+      {
+        new: true,
+        runValidators: true
+      }
+    );
+
+    if (!shareholder) {
+      return res.status(404).json({
+        success: false,
+        message: "Shareholder not found"
+      });
     }
 
-        const { id } = req.params.id;
-        const updateData = req.body;
+    return res.status(200).json({
+      success: true,
+      message: "Shareholder updated successfully",
+      shareholder
+    });
 
-        try {
-          const result = await shareholder.updateOne({ _id: id }, { $set: updateData });
-          if(result.matchedCount === 0){
-            return res.status(404).json({
-                success: false,
-                message: "Shareholder not found"})
-                return
-          }
-          res.json({
-            message: "Shareholder updated successfully",
-          })
-        } catch (error) {
-          res.status(500).json({
-            message: "Error updating shareholder",
-            error: error.message,
-          });
-        }
-      }
+  } catch (error) {
+    console.error("Update Shareholder Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Error updating shareholder",
+      error: error.message
+    });
+  }
+}
+
 
 
 export async function deleteUser(req, res) {
